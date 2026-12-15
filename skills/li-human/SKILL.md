@@ -24,10 +24,18 @@ The scripts sit in this skill's folder, normally
 `~/.claude/skills/li-human/`. Input and output files stay in the user's
 working folder.
 
-Both read `slop.json`, which is the lexicon: 100+ stock words and phrases with
+**On Windows**, `python3` and `python` are often Microsoft Store placeholders
+that print "Python was not found". If `python3` fails that way, run the same
+command with `py -3` in its place, and keep using whichever one worked for the
+rest of the session. If none of them runs, Python is not installed: say so and
+ask the user to install it from python.org, rather than scoring by eye.
+
+Both read `slop.json`, which is the lexicon: 140+ stock words and phrases with
 plain-English replacements, 17 invisible character classes, 11 typographic
 substitutions, and 11 structural tells. It is meant to be edited. If the user
 has a word they always use that the lexicon strips, remove it from the file.
+An entry can carry a context guard (`not_after`, `not_before`) so a term like
+"customer journey" or "vital signs" is left alone.
 
 ## What gets fixed automatically
 
@@ -36,7 +44,10 @@ soft hyphens, byte-order marks, Unicode tag characters, non-breaking and
 narrow spaces. A keyboard does not produce these. They survive copy-paste,
 they are invisible in every editor, and they are the single most mechanical
 thing in generated text. `humanize.py` deletes every one, including any
-remaining Unicode format character it does not have a name for.
+remaining Unicode format character it does not have a name for, except the
+ones doing a job: joiners inside emoji (👩‍💻, family emoji, subdivision flags),
+joiners inside Hindi, Arabic or Persian words, direction marks in
+right-to-left text, and French no-break spaces around « » ; : ! ?
 
 **2. Typography.** Em dash to comma, en dash to hyphen, curly quotes to
 straight, ellipsis to three dots, bullet character to hyphen. The em dash pass

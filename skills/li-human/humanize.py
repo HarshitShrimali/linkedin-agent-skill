@@ -8,7 +8,8 @@ Three passes, in this order:
                  produces: zero-width joiners, word joiners, soft hyphens,
                  BOMs, Unicode tag characters, non-breaking and narrow spaces.
                  These survive copy-paste and are the most mechanical tell in
-                 any generated text.
+                 any generated text. Joiners that build an emoji or a
+                 non-Latin word are kept: see keep_invisible().
   2. TYPOGRAPHIC em dash -> comma, en dash -> hyphen, curly quotes -> straight,
                  ellipsis -> three dots, bullet -> hyphen.
   3. LEXICAL     replace the slop lexicon in slop.json with plain words,
@@ -38,6 +39,124 @@ LEX = os.path.join(HERE, "slop.json")
 
 URL_RE = re.compile(r"https?://\S+|www\.\S+|\S+@\S+\.\S+")
 SENT_RE = re.compile(r"[^.!?\n]+[.!?]*")
+
+ZWJ, ZWNJ, VS16 = "‍", "‌", "️"
+BLACK_FLAG = "\U0001F3F4"
+
+
+def utf8_stdio():
+    """Print UTF-8 whatever the console says.
+
+    Windows consoles default to a legacy code page (cp1252) that cannot
+    encode emoji or most non-Latin scripts, and printing a post with one in it
+    would crash with UnicodeEncodeError.
+    """
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+
+
+def _pictographic(c):
+    cp = ord(c)
+    return 0x1F000 <= cp <= 0x1FAFF or (cp >= 0x2190 and unicodedata.category(c) == "So")
+
+
+def _emoji_modifier(c):
+    """Characters that sit between an emoji and the joiner after it."""
+    return c == VS16 or 0x1F3FB <= ord(c) <= 0x1F3FF
+
+
+def _script_letter(c):
+    """A letter or mark beyond Latin: Devanagari, Arabic, Persian and the
+    other scripts that use joiners to choose a glyph form."""
+    return ord(c) > 0x024F and unicodedata.category(c)[0] in "LM"
+
+
+def keep_invisible(text):
+    """Indices of invisible characters that are doing a job and must stay.
+
+    - A zero-width joiner between two emoji builds one emoji (the coder,
+      the family, the rainbow flag). Deleting it splits the picture apart.
+    - Tag characters after a black flag spell a subdivision flag (England,
+      Scotland, Wales). Deleting them leaves a plain black flag.
+    - Joiners and non-joiners inside Indic, Arabic or Persian words choose
+      the letter forms. Deleting them changes how the word is written.
+    - Direction marks belong in text that contains right-to-left script.
+    - A no-break space next to French guillemets or before ; : ! ? is
+      French typography, not an artefact.
+    """
+    keep = set()
+    n = len(text)
+    # The marks themselves are classed right-to-left, so they cannot count as
+    # evidence of RTL text, or a stray mark in English would protect itself.
+    rtl = any(unicodedata.bidirectional(c) in ("R", "AL") and unicodedata.category(c) != "Cf"
+              for c in text)
+    i = 0
+    while i < n:
+        c = text[i]
+        if c in (ZWJ, ZWNJ):
+            j = i - 1
+            while j >= 0 and _emoji_modifier(text[j]):
+                j -= 1
+            prev = text[j] if j >= 0 else ""
+            nxt = text[i + 1] if i + 1 < n else ""
+            if prev and nxt:
+                if c == ZWJ and _pictographic(prev) and _pictographic(nxt):
+                    keep.add(i)
+                elif _script_letter(text[i - 1]) and _script_letter(nxt):
+                    keep.add(i)
+        elif c == BLACK_FLAG:
+            j = i + 1
+            while j < n and 0xE0020 <= ord(text[j]) <= 0xE007E:
+                j += 1
+            if j > i + 1 and j < n and ord(text[j]) == 0xE007F:
+                keep.update(range(i + 1, j + 1))
+                i = j + 1
+                continue
+        elif c in "‎‏؜" and rtl:
+            keep.add(i)
+        elif c in "  ":
+            prev = text[i - 1] if i else ""
+            nxt = text[i + 1] if i + 1 < n else ""
+            if prev == "«" or (nxt and nxt in "»;:!?"):
+                keep.add(i)
+        i += 1
+    return keep
+
+
+def lex_regex(entry, eat_punct=False):
+    """The pattern for one lexicon entry.
+
+    A find that ends in punctuation ("what are your thoughts?") cannot end on
+    \\b: there is no word boundary between "?" and the end of a line, so it
+    would never match. `not_before` is a regex for what must not follow.
+    """
+    find = entry["find"]
+    core = re.escape(find).replace(r"\ ", r"\s+")
+    start = r"\b" if re.match(r"\w", find) else r"(?<!\w)"
+    end = r"\b" if re.search(r"\w$", find) else ""
+    core = start + core + end
+    if entry.get("not_before"):
+        core += "(?!" + entry["not_before"] + ")"
+    if eat_punct:
+        core += r"[ \t]*[,:]?"
+    return re.compile(core, re.IGNORECASE)
+
+
+def lex_finditer(entry, text, eat_punct=False):
+    """Matches for one entry, skipping those its context guards rule out.
+
+    `not_after` lists words that must not come straight before the find:
+    "customer journey" is a term, not slop, and "a harness" is a noun.
+    """
+    guard = entry.get("not_after")
+    guard_re = re.compile(r"\b(?:" + guard + r")\s+$", re.IGNORECASE) if guard else None
+    for m in lex_regex(entry, eat_punct).finditer(text):
+        if guard_re and guard_re.search(text, 0, m.start()):
+            continue
+        yield m
 
 
 def load_lexicon(path=LEX):
@@ -72,25 +191,29 @@ def restore_urls(text, found):
 
 def pass_invisible(text, lex):
     """Delete or space-normalise invisible characters. Returns (text, hits)."""
-    hits = []
+    rules = []
     for entry in lex["invisible"]:
         cp = _cp(entry["cp"])
-        if isinstance(cp, tuple):
-            pattern = "[" + re.escape(chr(cp[0])) + "-" + re.escape(chr(cp[1])) + "]"
-        else:
-            pattern = re.escape(chr(cp))
-        n = len(re.findall(pattern, text))
-        if n:
-            hits.append({"name": entry["cp"] + " " + entry["name"], "count": n,
-                         "action": entry["action"]})
-            text = re.sub(pattern, "" if entry["action"] == "delete" else " ", text)
-    # Any remaining Cf (format) character is invisible by definition.
-    stray = [c for c in text if unicodedata.category(c) == "Cf"]
-    if stray:
-        hits.append({"name": "other invisible format chars", "count": len(stray),
+        lo, hi = cp if isinstance(cp, tuple) else (cp, cp)
+        rules.append((entry, lo, hi))
+    keep = keep_invisible(text)
+    counts, out = {}, []
+    for i, c in enumerate(text):
+        o = ord(c)
+        rule = next((r for r in rules if r[1] <= o <= r[2]), None)
+        # Any other Cf (format) character is invisible by definition.
+        if i in keep or (rule is None and unicodedata.category(c) != "Cf"):
+            out.append(c)
+            continue
+        key = rule[0]["cp"] if rule else None
+        counts[key] = counts.get(key, 0) + 1
+        out.append(" " if rule and rule[0]["action"] != "delete" else "")
+    hits = [{"name": e["cp"] + " " + e["name"], "count": counts[e["cp"]], "action": e["action"]}
+            for e, _, _ in rules if e["cp"] in counts]
+    if None in counts:
+        hits.append({"name": "other invisible format chars", "count": counts[None],
                      "action": "delete"})
-        text = "".join(c for c in text if unicodedata.category(c) != "Cf")
-    return text, hits
+    return "".join(out), hits
 
 
 def pass_typographic(text, lex):
@@ -138,19 +261,20 @@ def pass_lexical(text, lex):
     entries = sorted(lex["phrases"] + lex["words"],
                      key=lambda e: len(e["find"]), reverse=True)
     for entry in entries:
-        find = entry["find"]
-        core = r"\b" + re.escape(find).replace(r"\ ", r"\s+") + r"\b"
-        if not entry["replace"]:
-            # A deleted opener takes its own comma or colon with it, or it
-            # leaves "But, that's" and "hooks.: right now" behind.
-            core += r"[ \t]*[,:]?"
-        pattern = re.compile(core, re.IGNORECASE)
-        found = pattern.findall(text)
+        # A deleted opener takes its own comma or colon with it, or it
+        # leaves "But, that's" and "hooks.: right now" behind.
+        found = list(lex_finditer(entry, text, eat_punct=not entry["replace"]))
         if not found:
             continue
-        hits.append({"find": find, "replace": entry["replace"] or "(deleted)",
+        hits.append({"find": entry["find"], "replace": entry["replace"] or "(deleted)",
                      "count": len(found), "family": entry["family"]})
-        text = pattern.sub(lambda m: _match_case(m.group(0), entry["replace"]), text)
+        pieces, last = [], 0
+        for m in found:
+            pieces.append(text[last:m.start()])
+            pieces.append(_match_case(m.group(0), entry["replace"]))
+            last = m.end()
+        pieces.append(text[last:])
+        text = "".join(pieces)
     return text, hits
 
 
@@ -170,6 +294,10 @@ def tidy(text):
     text = re.sub(r"[ \t]+([,.;:!?])", r"\1", text)
     text = re.sub(r",[ \t]*([,.;:!?])", r"\1", text)   # an em dash became a comma,
                                                       # then the clause after it went
+    # Deleting the clause after a conjunction strands it: "hiring is broken,
+    # and we've all been there." becomes "hiring is broken, and." Drop it.
+    text = re.sub(r",?[ \t]+(?:and|but|or|so|because)[ \t]*([.!?])", r"\1", text,
+                  flags=re.IGNORECASE)
     text = re.sub(r"\.[ \t]*\.+", ".", text)
     text = re.sub(r"([!?])[ \t]*\.", r"\1", text)
     text = text.replace("\x00ELL\x00", "...")
@@ -319,6 +447,7 @@ def main():
     ap.add_argument("--json", action="store_true", help="emit {text, report} as JSON")
     ap.add_argument("--lexicon", default=LEX, help="path to slop.json")
     args = ap.parse_args()
+    utf8_stdio()
 
     raw = sys.stdin.read() if args.input == "-" else open(args.input, encoding="utf-8").read()
     lex = load_lexicon(args.lexicon)

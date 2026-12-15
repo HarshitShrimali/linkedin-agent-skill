@@ -32,7 +32,8 @@ posted it.
 LinkedIn rewards dwell time, saves and comments, in that order. So:
 
 ```
-Line 1     the hook. Alone. It has to survive truncation at ~140 chars mobile.
+Line 1     the hook. Alone. Only ~200 chars show before "see more", fewer
+           on a phone, so line 1 has to work on its own.
 Line 2     the payoff of line 1, not setup for line 3.
 Body       short paragraphs, 1-3 lines each, blank line between every one.
            No wall. The white space is the format.

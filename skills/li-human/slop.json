@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "note": "Lexicon used by humanize.py and detect.py. Replacements are plain-English and keep the sentence grammatical. Edit freely - it is meant to be yours.",
+  "note": "Lexicon used by humanize.py and detect.py. Replacements are plain-English and keep the sentence grammatical. Optional guards skip a match by context: not_after is a regex alternation for the word right before the find, not_before a regex for what must not follow it. Edit freely - it is meant to be yours.",
   "invisible": [
     {
       "cp": "U+200B",
@@ -189,7 +189,8 @@
     {
       "find": "harness",
       "replace": "use",
-      "family": "verbs"
+      "family": "verbs",
+      "not_after": "a|the|safety|wiring|climbing|dog|horse"
     },
     {
       "find": "embark on",
@@ -199,7 +200,8 @@
     {
       "find": "foster",
       "replace": "build",
-      "family": "verbs"
+      "family": "verbs",
+      "not_before": "\\s+(?:care|parents?|child(?:ren)?|homes?|famil(?:y|ies)|kids?|dogs?|cats?|pets?)\\b"
     },
     {
       "find": "facilitate",
@@ -214,7 +216,8 @@
     {
       "find": "unlock",
       "replace": "get",
-      "family": "verbs"
+      "family": "verbs",
+      "not_before": "\\s+(?:(?:the|your|my|our|a|an)\\s+)?(?:doors?|phones?|screens?|accounts?|cars?|devices?)\\b"
     },
     {
       "find": "elevate",
@@ -304,7 +307,8 @@
     {
       "find": "vital",
       "replace": "important",
-      "family": "adjectives"
+      "family": "adjectives",
+      "not_before": "\\s+(?:signs?|organs?|statistics|records)\\b"
     },
     {
       "find": "comprehensive",
@@ -409,12 +413,14 @@
     {
       "find": "landscape",
       "replace": "market",
-      "family": "nouns"
+      "family": "nouns",
+      "not_before": "\\s+(?:photo\\w*|architect\\w*|design\\w*|paint\\w*|mode|orientation|format|gardening)\\b"
     },
     {
       "find": "journey",
       "replace": "process",
-      "family": "nouns"
+      "family": "nouns",
+      "not_after": "customer|user|buyer|buyer's|patient|hero's|candidate|learning|employee"
     },
     {
       "find": "testament to",
@@ -444,7 +450,8 @@
     {
       "find": "ecosystem",
       "replace": "system",
-      "family": "nouns"
+      "family": "nouns",
+      "not_after": "marine|forest|natural|coral|reef|river|aquatic"
     },
     {
       "find": "treasure trove",
@@ -550,6 +557,161 @@
       "find": "it is worth noting that",
       "replace": "note that",
       "family": "connectives"
+    },
+    {
+      "find": "delves into",
+      "replace": "looks at",
+      "family": "verbs"
+    },
+    {
+      "find": "delving into",
+      "replace": "looking at",
+      "family": "verbs"
+    },
+    {
+      "find": "delved into",
+      "replace": "looked at",
+      "family": "verbs"
+    },
+    {
+      "find": "delves",
+      "replace": "looks",
+      "family": "verbs"
+    },
+    {
+      "find": "delving",
+      "replace": "looking",
+      "family": "verbs"
+    },
+    {
+      "find": "delved",
+      "replace": "looked",
+      "family": "verbs"
+    },
+    {
+      "find": "leveraged",
+      "replace": "used",
+      "family": "verbs"
+    },
+    {
+      "find": "leverages",
+      "replace": "uses",
+      "family": "verbs"
+    },
+    {
+      "find": "utilized",
+      "replace": "used",
+      "family": "verbs"
+    },
+    {
+      "find": "utilizes",
+      "replace": "uses",
+      "family": "verbs"
+    },
+    {
+      "find": "harnessed",
+      "replace": "used",
+      "family": "verbs"
+    },
+    {
+      "find": "harnessing",
+      "replace": "using",
+      "family": "verbs"
+    },
+    {
+      "find": "showcased",
+      "replace": "showed",
+      "family": "verbs"
+    },
+    {
+      "find": "showcases",
+      "replace": "shows",
+      "family": "verbs"
+    },
+    {
+      "find": "showcasing",
+      "replace": "showing",
+      "family": "verbs"
+    },
+    {
+      "find": "streamlined",
+      "replace": "simplified",
+      "family": "verbs"
+    },
+    {
+      "find": "streamlines",
+      "replace": "simplifies",
+      "family": "verbs"
+    },
+    {
+      "find": "streamlining",
+      "replace": "simplifying",
+      "family": "verbs"
+    },
+    {
+      "find": "facilitated",
+      "replace": "helped",
+      "family": "verbs"
+    },
+    {
+      "find": "facilitates",
+      "replace": "helps",
+      "family": "verbs"
+    },
+    {
+      "find": "facilitating",
+      "replace": "helping",
+      "family": "verbs"
+    },
+    {
+      "find": "spearheaded",
+      "replace": "led",
+      "family": "verbs"
+    },
+    {
+      "find": "spearheading",
+      "replace": "leading",
+      "family": "verbs"
+    },
+    {
+      "find": "revolutionized",
+      "replace": "changed",
+      "family": "verbs"
+    },
+    {
+      "find": "revolutionizing",
+      "replace": "changing",
+      "family": "verbs"
+    },
+    {
+      "find": "fostered",
+      "replace": "built",
+      "family": "verbs",
+      "not_before": "\\s+(?:care|parents?|child(?:ren)?|homes?|famil(?:y|ies)|kids?|dogs?|cats?|pets?)\\b"
+    },
+    {
+      "find": "fostering",
+      "replace": "building",
+      "family": "verbs",
+      "not_before": "\\s+(?:care|parents?|child(?:ren)?|homes?|famil(?:y|ies)|kids?|dogs?|cats?|pets?)\\b"
+    },
+    {
+      "find": "unlocked",
+      "replace": "got",
+      "family": "verbs",
+      "not_before": "\\s+(?:(?:the|your|my|our|a|an)\\s+)?(?:doors?|phones?|screens?|accounts?|cars?|devices?)\\b"
+    },
+    {
+      "find": "unlocks",
+      "replace": "gets",
+      "family": "verbs",
+      "not_before": "\\s+(?:(?:the|your|my|our|a|an)\\s+)?(?:doors?|phones?|screens?|accounts?|cars?|devices?)\\b"
+    },
+    {
+      "find": "unlocking",
+      "replace": "getting",
+      "family": "verbs",
+      "not_before": "\\s+(?:(?:the|your|my|our|a|an)\\s+)?(?:doors?|phones?|screens?|accounts?|cars?|devices?)\\b"
     }
   ],
   "phrases": [
@@ -701,7 +863,8 @@
     {
       "find": "you're welcome",
       "replace": "",
-      "family": "closers"
+      "family": "closers",
+      "not_before": "[ \\t]+[A-Za-z]"
     },
     {
       "find": "save this for later",
@@ -759,7 +922,7 @@
     },
     {
       "id": "hashtag-wall",
-      "regex": "(?:#\\w+[ \\t]*){5,}",
+      "regex": "(?:#\\w+\\s*){5,}",
       "name": "Hashtag wall (5+)",
       "fix": "Three hashtags. LinkedIn stopped rewarding the wall."
     },

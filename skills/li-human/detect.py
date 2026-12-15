@@ -32,6 +32,12 @@ import unicodedata
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEX = os.path.join(HERE, "slop.json")
 
+# One matcher for both tools, so the score counts exactly what humanize.py
+# would change. The folder goes on the path explicitly: `python -I` and some
+# launchers leave the script's own folder off it.
+sys.path.insert(0, HERE)
+from humanize import keep_invisible, lex_finditer, utf8_stdio  # noqa: E402
+
 SENT_RE = re.compile(r"[^.!?\n]+[.!?]*")
 WORD_RE = re.compile(r"[A-Za-z']+")
 CONTRACTIONS = re.compile(r"\b\w+'(?:s|t|re|ve|ll|d|m)\b", re.IGNORECASE)
@@ -103,13 +109,12 @@ def check_slop(text, lex):
     scan = text
     for entry in sorted(lex["words"] + lex["phrases"],
                         key=lambda e: len(e["find"]), reverse=True):
-        pattern = re.compile(r"\b" + re.escape(entry["find"]).replace(r"\ ", r"\s+") + r"\b",
-                             re.IGNORECASE)
-        n = len(pattern.findall(scan))
-        if n:
-            hits += n
+        spans = [m.span() for m in lex_finditer(entry, scan)]
+        if spans:
+            hits += len(spans)
             found.append(entry["find"])
-            scan = pattern.sub(lambda m: " " * len(m.group(0)), scan)
+            for a, b in spans:
+                scan = scan[:a] + " " * (b - a) + scan[b:]
     density = hits * 100 / len(w)
     score = scale(density, human=0.0, machine=4.0)
     detail = f"{hits} stock terms, {density:.1f} per 100 words"
@@ -120,11 +125,16 @@ def check_slop(text, lex):
 
 def check_fingerprint(text):
     """Characters a phone keyboard does not produce."""
-    invisible = sum(1 for c in text if unicodedata.category(c) == "Cf")
+    # Joiners inside emoji, flags and non-Latin words are doing a job, and so
+    # is a French no-break space. Only the ones humanize.py would strip count.
+    keep = keep_invisible(text)
+    invisible = sum(1 for i, c in enumerate(text)
+                    if unicodedata.category(c) == "Cf" and i not in keep)
     em = text.count("—")
     curly = sum(text.count(c) for c in "‘’“”")
     ellip = text.count("…")
-    nbsp = sum(text.count(c) for c in "   ")
+    nbsp = sum(1 for i, c in enumerate(text)
+               if c in "\u00a0\u202f\u2009" and i not in keep)
     total = invisible * 4 + em * 2 + curly + ellip + nbsp
     per1k = total * 1000 / max(len(text), 1)
     score = scale(per1k, human=0.0, machine=12.0)
@@ -181,6 +191,11 @@ def plain(text):
     text = text.translate(str.maketrans({"‘": "'", "’": "'",
                                          "“": '"', "”": '"'}))
     text = text.replace("…", "...")
+    # LinkedIn has no bold, so people paste Unicode "math bold" letters
+    # (𝗹𝗶𝗸𝗲 𝘁𝗵𝗶𝘀). Read them as the plain letters they stand for, or every
+    # bolded word is invisible to the checks.
+    text = "".join(unicodedata.normalize("NFKC", c) if 0x1D400 <= ord(c) <= 0x1D7FF else c
+                   for c in text)
     return re.sub(r"\s*—\s*", ", ", text)
 
 
@@ -248,6 +263,7 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--lexicon", default=LEX)
     args = ap.parse_args()
+    utf8_stdio()
 
     lex = json.load(open(args.lexicon, encoding="utf-8"))
     read = lambda p: sys.stdin.read() if p == "-" else open(p, encoding="utf-8").read()

@@ -58,7 +58,10 @@ After installing:
 - **New skills show up in a new Code chat.** If typing `/li-` shows nothing,
   start one, or type `/reload-skills`.
 - **Python 3 runs the humanizer's scores.** Check with `python3 --version`. On
-  a Mac, if it's missing, a box from Apple offers to install it for free.
+  a Mac, if it's missing, a box from Apple offers to install it for free. On
+  Windows, `python3` is often a Microsoft Store placeholder that says "Python
+  was not found": check with `py -3 --version` instead, and if that fails too,
+  install Python from python.org. The skill falls back to `py -3` by itself.
 
 To remove it all: `rm -rf ~/.claude/skills/li-* ~/.claude/linkedin` (the second
 folder holds your voice file and log).
@@ -126,7 +129,7 @@ python3 skills/li-human/detect.py before.txt after.txt # prove the delta
   are invisible in every editor you own.
 - **Typography.** Em dash to comma, en dash to hyphen, curly quotes to
   straight, ellipsis to three dots.
-- **The lexicon.** 113 stock words and phrases with plain-English
+- **The lexicon.** 143 stock words and phrases with plain-English
   replacements - delve, leverage, robust, seamless, crucial, testament to, "in
   today's fast-paced world", "let that sink in" - with capitalisation preserved
   and URLs untouched. It lives in
@@ -202,7 +205,7 @@ your name. If a draft needs a number you have not given, it comes back with
 
 ```
 skills/li-post/hooks.json        21 hook formulas: template, example, what it is for, how it gets ruined
-skills/li-human/slop.json        the lexicon: 113 terms, 17 invisible classes, 11 structural tells
+skills/li-human/slop.json        the lexicon: 143 terms, 17 invisible classes, 11 structural tells
 skills/li-human/humanize.py      the three cleaning passes
 skills/li-human/detect.py        the five-check panel
 skills/li-profile/rubric.json    the 100-point profile score
@@ -231,6 +234,21 @@ Everything above is Jake's work. Changes in this copy, Dec 2026:
   end of a line or capitalises a line that carries on a sentence, and it now
   says how many lines it changed. Names like ChatGPT, GitHub and LinkedIn
   count as specifics (hashtags don't).
+- **Fixes from a full test pass:**
+  - The humanizer no longer crashes on Windows when it prints emoji, and the
+    skill falls back to `py -3` where `python3` is a Store placeholder.
+  - Emoji built with joiners (👩‍💻, family emoji, the Scotland flag) stay in
+    one piece, and so do Hindi, Arabic and Persian words and French no-break
+    spaces.
+  - Lexicon entries can carry context guards, so "customer journey", "vital
+    signs" and "you're welcome to join" are left alone.
+  - Missing verb forms were added ("leveraged", "streamlined" and 28 more).
+  - "What are your thoughts?" now matches, and hashtags one per line count as
+    a wall.
+  - Unicode bold text is scored as the letters it stands for.
+  - `/li-dm` reflects the monthly cap on free accounts' invite notes.
+  - `tests/test_humanizer.py` covers all of the above:
+    `python3 -m unittest discover tests`.
 
 ## Credit
 

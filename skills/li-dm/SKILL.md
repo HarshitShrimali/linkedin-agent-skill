@@ -34,7 +34,14 @@ with no reason is what everyone else sends, and it is why their reply rate is
 ```
 
 The note asks for nothing. It exists to make the accept obvious. Under 200
-characters including spaces - count them and show the count.
+characters including spaces - count them and show the count. 200 fits every
+account; Premium allows 300, but write to 200 unless the user says they have
+Premium.
+
+**Free accounts only get a few personalized notes a month** (LinkedIn shows the
+number left when you add a note, and it changes, so do not quote one). Ask
+whether the user has notes left. If not, the note is skipped: send the invite
+with no note, and the specific reference moves into the first message.
 
 ```
 Saw your post on killing the discovery call - we did the same thing in March
@@ -73,8 +80,10 @@ Then stop. A third follow-up converts nobody and costs the relationship.
 - Never fabricate a mutual connection, a shared school, or having read
   something the user has not read.
 - Never write the message that opens "I hope this message finds you well".
-- Never send more than 20 invites a day. Beyond that, LinkedIn throttles the
-  account, and a throttled account is a dead one.
+- Never push invite volume. LinkedIn caps invitations per week, does not
+  publish the number, and restricts accounts whose invites go unaccepted or
+  get marked "I don't know this person". A handful of specific invites a day
+  is plenty; do not quote a "safe" daily number as fact.
 
 ## Output
 
